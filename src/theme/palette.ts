@@ -20,6 +20,11 @@ export const palette = {
   primaryGoldGlow: "rgba(217, 197, 75, 0.3)",
   primaryGoldGlowStrong: "rgba(217, 197, 75, 0.4)",
 
+  // Calm selected state: gold border/ring + darker olive fill, ivory label, muted-gold description.
+  selectedFill: "rgba(217, 197, 75, 0.13)",
+  selectedLabel: "#F6F0DC",
+  selectedDescription: "#CDBE7A",
+
   slate700: "#262626",
   slate600: "#404040",
   slate500: "#737373",

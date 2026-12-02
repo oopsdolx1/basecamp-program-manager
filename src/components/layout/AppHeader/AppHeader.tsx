@@ -26,7 +26,7 @@ export const AppHeader = (): JSX.Element => {
         zIndex: 50,
       }}
     >
-      <Toolbar sx={{ gap: 2, height: 52, maxWidth: kioskLayout.shellMaxWidth, minHeight: "52px !important", mx: "auto", px: kioskLayout.shellPaddingX, width: "100%" }}>
+      <Toolbar sx={{ gap: 2, height: { lg: 52, md: 64, xs: 52 }, maxWidth: kioskLayout.shellMaxWidth, minHeight: "0 !important", mx: "auto", px: kioskLayout.shellPaddingX, width: "100%" }}>
         <Box sx={{ alignItems: "center", display: "flex", gap: 1.25, minWidth: 0, userSelect: "none" }}>
           <BasecampLogo variant="header" />
           <Typography color="text.secondary" fontSize={11} fontWeight={700} letterSpacing="0.12em" sx={{ display: { sm: "block", xs: "none" }, lineHeight: 1, whiteSpace: "nowrap" }}>PROGRAM MANAGER</Typography>
@@ -53,7 +53,7 @@ export const AppHeader = (): JSX.Element => {
                   borderRadius: 0,
                   color: active ? "text.primary" : "text.secondary",
                   fontSize: { sm: 13, xs: 12 },
-                  minHeight: 52,
+                  minHeight: { lg: 52, md: 64, xs: 52 },
                   minWidth: { sm: 76, xs: 58 },
                   px: { sm: 1.25, xs: 0.75 },
                   "&:hover": {

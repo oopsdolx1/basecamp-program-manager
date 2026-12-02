@@ -104,3 +104,27 @@ Screenshots: `outputs/ui-layout/{before,after}/<screen>-<W>x<H>.png` (git-ignore
 - Step 5 (출력 확인) and multi-target recommendation: still on the v0 widths (`kiosk.contentMaxWidth` / 1080).
 - Print preview already uses `lg: minmax(0, 1fr) 360px`; align it with `KioskSidePanel`/shell tokens and replace
   `maxHeight: calc(100dvh - 470px)`. A5 output can adopt `<BasecampLogo variant="print" />` once the PNG exists.
+
+## 6. Portrait polish (revision 3)
+
+Structure unchanged; portrait (`md`) sizing only, landscape metrics identical. The theme spacing unit is 4px, so the
+v1 portrait gaps were half of what the tokens intended; `kioskLayout` now carries portrait values with `lg` restoring
+the landscape ones. Measured with the same fixture (`outputs/ui-layout/polish-before` → `polish-after`, 1080×1920):
+
+| Item | Before | After |
+| --- | --- | --- |
+| Header / step indicator height | 53 / 32px | 65 / 44px |
+| Member card / grid gap | 92px / 5px | 104px / 10px |
+| Search field / initial button / gap between | 44 / 72 / 23px (misaligned) | 72 / 72 / 12px |
+| Dead space list → action bar (member) | 740px | 568px |
+| Body map area | 360px | 312px |
+| Condition card | 148px | 164px |
+| Dead space choices → action bar (condition) | 235px | 133px |
+| Exercise row (recommendation) | 80px | 92px |
+| Analysis block padding | 6px | 14px |
+| Dead space content → action bar (recommendation) | 587px | 383px |
+| Selected label contrast (WCAG) | 8.56 (gold on gold fill) | 15.37 (ivory on olive fill); description 9.38 |
+| `운동 구성 편집하기` | text button, 56px | outlined, 64px |
+
+Remaining space on the member screen is fixture-sized (22 members); a real member list fills it. No content,
+decoration or filler was added. Popup: spacing/typography only (headline 38px, row padding), logic/scroll/actions unchanged.

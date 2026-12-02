@@ -188,6 +188,19 @@ try {
   // Portrait-only "above the fold" rule: what the member must see or tap is visible without scrolling, and the
   // primary action sits in a bar pinned to the bottom of the viewport.
   const pinnedBar = (selector) => page.evaluate((query) => { const element = document.querySelector(query); if (!element) return null; const box = element.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, pinned: box.bottom <= window.innerHeight + 1 && box.bottom >= window.innerHeight - 48 }; }, selector);
+  // Polish metrics (measurement only): element heights, grid gaps, and dead space between content and the pinned bar.
+  const box = (selector) => page.evaluate((query) => { const element = document.querySelector(query); if (!element) return null; const rect = element.getBoundingClientRect(); return { top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height) }; }, selector);
+  const lowestBottom = (locator) => locator.evaluateAll((elements) => Math.round(Math.max(...elements.map((element) => element.getBoundingClientRect().bottom))));
+  // WCAG contrast of a selected choice card: label/description colour against the card fill composited over the page.
+  const selectedContrast = (locator) => locator.evaluate((button) => {
+    const parse = (value) => { const parts = value.match(/[\d.]+/g).map(Number); return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 }; };
+    const over = (top, bottom) => ({ r: top.r * top.a + bottom.r * (1 - top.a), g: top.g * top.a + bottom.g * (1 - top.a), b: top.b * top.a + bottom.b * (1 - top.a), a: 1 });
+    const luminance = ({ r, g, b }) => { const channel = (value) => { const v = value / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b); };
+    const ratio = (left, right) => { const [high, low] = [luminance(left), luminance(right)].sort((a, b) => b - a); return Math.round(((high + 0.05) / (low + 0.05)) * 100) / 100; };
+    const fill = over(parse(getComputedStyle(button).backgroundColor), { r: 0, g: 0, b: 0, a: 1 });
+    const texts = [...button.querySelectorAll('p, span')].filter((element) => element.children.length === 0 && element.textContent.trim());
+    return { label: ratio(over(parse(getComputedStyle(texts[0]).color), fill), fill), description: texts[1] ? ratio(over(parse(getComputedStyle(texts[1]).color), fill), fill) : null, labelColor: getComputedStyle(texts[0]).color, fill: getComputedStyle(button).backgroundColor };
+  });
   for (const [width, height] of [[1080, 1920], [1920, 1080], [1366, 768]]) {
     const key = `${width}x${height}`; const m = (metrics[key] = {}); const portrait = height > width;
     await page.setViewportSize({ width, height });
@@ -205,6 +218,15 @@ try {
     m.memberContinueVisible = await fullyVisible(memberContinue);
     m.selectedCardVisible = await fullyVisible(page.getByRole('button', { name: `${flowMember.name} 회원 선택` }));
     m.memberListScrolls = await memberButtons.first().evaluate((element) => { for (let node = element.parentElement; node; node = node.parentElement) { const style = getComputedStyle(node); if (/(auto|scroll)/.test(style.overflowY)) return node.scrollHeight > node.clientHeight; } return false; });
+    m.headerHeight = (await box('header'))?.height;
+    m.stepIndicatorHeight = (await box('nav[aria-label="진행 단계"]'))?.height;
+    m.memberGridGap = await memberButtons.first().evaluate((element) => getComputedStyle(element.parentElement).rowGap);
+    m.memberCardHeightAll = await page.getByRole('button', { name: `${flowMember.name} 회원 선택` }).evaluate((element) => Math.round(element.getBoundingClientRect().height));
+    const searchBox = await page.locator('.kiosk-member-keyboard').first().evaluate((element) => { const rect = element.getBoundingClientRect(); return { bottom: Math.round(rect.bottom), height: Math.round(rect.height) }; }).catch(() => null);
+    const initialsBox = await box('[role="group"][aria-label="초성 선택"]');
+    m.searchHeight = searchBox?.height; m.initialButtonHeight = await page.getByRole('button', { name: 'ㄱ', exact: true }).evaluate((element) => Math.round(element.getBoundingClientRect().height));
+    m.searchToInitialsGap = searchBox && initialsBox ? initialsBox.top - searchBox.bottom : null;
+    m.memberListBottom = await lowestBottom(memberButtons);
     m.memberScreenshot = await shoot('member', width, height);
     check(m.memberResults >= 20, `${key} member: ${m.memberResults} search results (>= 20)`);
     check(m.memberOverflowX <= 0, `${key} member: no horizontal overflow (${m.memberOverflowX}px)`);
@@ -212,10 +234,13 @@ try {
     check(m.selectedCardVisible, `${key} member: selected card visible`);
     if (portrait) {
       m.memberBar = await pinnedBar('[data-kiosk-panel]');
+      m.memberDeadSpace = Math.round(m.memberBar.top - m.memberListBottom);
+      check(m.memberDeadSpace >= 0, `${key} member: list does not overlap the action bar (${m.memberDeadSpace}px)`);
       check(m.memberBar?.pinned, `${key} member: action bar pinned to the bottom (${JSON.stringify(m.memberBar)})`);
       check(m.membersFullyVisible === m.memberResults, `${key} member: all ${m.memberResults} results above the fold (${m.membersFullyVisible})`);
       m.memberCardHeight = await page.getByRole('button', { name: `${flowMember.name} 회원 선택` }).evaluate((element) => element.getBoundingClientRect().height);
-      check(m.memberCardHeight >= 88, `${key} member: portrait member cards are >= 88px (${m.memberCardHeight})`);
+      check(m.memberCardHeight >= 100, `${key} member: portrait member cards are >= 100px (${m.memberCardHeight})`);
+      check(Math.abs(m.searchHeight - m.initialButtonHeight) <= 4 && m.searchToInitialsGap >= 8 && m.searchToInitialsGap <= 16, `${key} member: search field aligned with the initials, 8-16px apart (${m.searchHeight}/${m.initialButtonHeight}, gap ${m.searchToInitialsGap})`);
     }
 
     // 2. Condition: every group answered.
@@ -232,11 +257,21 @@ try {
     m.recommendActionVisible = await fullyVisible(recommend);
     m.conditionChoicesFullyVisible = await countFullyVisible(page.locator('button[aria-pressed]'));
     m.conditionChoicesTotal = await page.locator('button[aria-pressed]').count();
+    m.bodyMapAreaHeight = await page.locator('svg[role="img"]').first().evaluate((element) => Math.round(element.parentElement.getBoundingClientRect().height));
+    m.bodyTargetCardHeight = await page.locator('svg[role="img"]').first().evaluate((element) => Math.round(element.closest('.MuiCard-root').getBoundingClientRect().height));
+    const selectedFatigue = page.getByRole('button', { name: /평균적인 피로 상태/ });
+    m.conditionCardHeight = await selectedFatigue.evaluate((element) => Math.round(element.getBoundingClientRect().height));
+    m.selectedContrast = await selectedContrast(selectedFatigue);
+    m.unselectedContrast = await selectedContrast(page.getByRole('button', { name: /운동하기 편안한 상태/ }));
+    m.conditionContentBottom = await lowestBottom(page.locator('button[aria-pressed]:visible'));
+    check(m.selectedContrast.label >= 4.5, `${key} condition: selected label contrast >= 4.5 (${m.selectedContrast.label})`);
     m.conditionScreenshot = await shoot('condition', width, height);
     check(m.conditionOverflowX <= 0, `${key} condition: no horizontal overflow (${m.conditionOverflowX}px)`);
     check(m.recommendActionVisible, `${key} condition: recommend action fully visible`);
     if (portrait) {
       m.conditionBar = await pinnedBar('[data-kiosk-panel]');
+      m.conditionDeadSpace = Math.round(m.conditionBar.top - m.conditionContentBottom);
+      check(m.conditionDeadSpace >= 0, `${key} condition: choices do not overlap the action bar (${m.conditionDeadSpace}px)`);
       check(m.conditionBar?.pinned, `${key} condition: action bar pinned to the bottom (${JSON.stringify(m.conditionBar)})`);
       check(m.conditionChoicesFullyVisible === 18, `${key} condition: all 18 choices above the fold (${m.conditionChoicesFullyVisible})`);
     }
@@ -250,6 +285,10 @@ try {
     m.recommendationProceedVisible = await fullyVisible(proceed);
     m.recommendationTitle = await page.getByText(/가슴 (볼륨|근력|입문) 루틴/).first().innerText();
     m.recommendationAnalysisVisible = await page.getByText('추천 분석').first().isVisible();
+    m.recommendationRowHeight = await page.locator('[data-kiosk-scroll="recommendation-exercises"] > div').first().evaluate((element) => Math.round(element.getBoundingClientRect().height));
+    m.analysisBlockPadding = await page.getByText('확인사항', { exact: true }).evaluate((element) => getComputedStyle(element.parentElement).padding);
+    m.recommendationContentBottom = (await box('aside[aria-label="추천 분석"]'))?.bottom;
+    m.secondaryActionContrast = await page.getByRole('button', { name: '운동 구성 편집하기' }).evaluate((button) => ({ color: getComputedStyle(button).color, border: getComputedStyle(button).borderColor, background: getComputedStyle(button).backgroundColor, height: Math.round(button.getBoundingClientRect().height) }));
     m.recommendationScreenshot = await shoot('recommendation', width, height);
     check(m.recommendationOverflowX <= 0, `${key} recommendation: no horizontal overflow (${m.recommendationOverflowX}px)`);
     check(m.recommendationProceedVisible, `${key} recommendation: proceed action fully visible`);
@@ -259,6 +298,8 @@ try {
     m.recommendationRowsFullyVisible = await countFullyVisible(exerciseRows);
     if (portrait) {
       m.recommendationBar = await pinnedBar('[data-kiosk-actions]');
+      m.recommendationDeadSpace = Math.round(m.recommendationBar.top - m.recommendationContentBottom);
+      check(m.recommendationDeadSpace >= 0, `${key} recommendation: content does not overlap the action bar (${m.recommendationDeadSpace}px)`);
       check(m.recommendationBar?.pinned, `${key} recommendation: action bar pinned to the bottom (${JSON.stringify(m.recommendationBar)})`);
       check(m.recommendationRows >= 6 && m.recommendationRowsFullyVisible === m.recommendationRows, `${key} recommendation: full exercise list above the fold (${m.recommendationRowsFullyVisible}/${m.recommendationRows})`);
     }

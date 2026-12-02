@@ -2,7 +2,9 @@ import { AppBar, Box, Button, Toolbar, Typography } from "@mui/material";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { routeBuilder } from "../../../app/routeBuilder";
 import { routes } from "../../../app/routes";
+import { kioskLayout } from "../../../design-system/tokens/kiosk";
 import { palette } from "../../../theme/palette";
+import { BasecampLogo } from "../../brand/BasecampLogo";
 
 const navItems = [
   { id: "recommend-print", label: "추천 출력", to: routeBuilder.print(), matches: [routeBuilder.print(), routeBuilder.quickPrint(), routeBuilder.dashboard()] },
@@ -24,10 +26,10 @@ export const AppHeader = (): JSX.Element => {
         zIndex: 50,
       }}
     >
-      <Toolbar sx={{ gap: 2, height: 52, maxWidth: 1440, mx: "auto", px: { md: 4, xs: 2 }, width: "100%" }}>
-        <Box sx={{ alignItems: "baseline", display: "flex", gap: 1.25, userSelect: "none" }}>
-          <Typography fontSize={16} fontWeight={900} letterSpacing="0.08em">BASECAMP</Typography>
-          <Typography color="text.secondary" fontSize={11} fontWeight={700} letterSpacing="0.12em" sx={{ display: { sm: "block", xs: "none" } }}>PROGRAM MANAGER</Typography>
+      <Toolbar sx={{ gap: 2, height: 52, maxWidth: kioskLayout.shellMaxWidth, minHeight: "52px !important", mx: "auto", px: kioskLayout.shellPaddingX, width: "100%" }}>
+        <Box sx={{ alignItems: "center", display: "flex", gap: 1.25, minWidth: 0, userSelect: "none" }}>
+          <BasecampLogo variant="header" />
+          <Typography color="text.secondary" fontSize={11} fontWeight={700} letterSpacing="0.12em" sx={{ display: { sm: "block", xs: "none" }, lineHeight: 1, whiteSpace: "nowrap" }}>PROGRAM MANAGER</Typography>
         </Box>
 
         <Box sx={{ flexGrow: 1 }} />

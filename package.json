@@ -55,6 +55,7 @@
     "test:kiosk-device-auth:emulator": "node scripts/verify-kiosk-device-auth.emulator.mjs",
     "test:kiosk-recommendation:e2e": "node scripts/e2e-kiosk-recommendation.emulator.mjs",
     "test:e2e-kiosk-trainer-popup": "node scripts/e2e-kiosk-trainer-recommendation-popup.emulator.mjs",
+    "test:kiosk-ui-layout:e2e": "node scripts/e2e-kiosk-ui-layout.emulator.mjs --label=after",
     "test:kiosk-device-recovery:e2e": "node scripts/e2e-kiosk-device-recovery.emulator.mjs",
     "test:kiosk-history-security:e2e": "node scripts/e2e-kiosk-history-security.emulator.mjs",
     "test:print-agent": "node scripts/verify-print-agent.mjs",

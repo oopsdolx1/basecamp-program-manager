@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 const read = (path: string): string => readFileSync(path, "utf8");
 const appLayout = read("src/components/layout/AppLayout/AppLayout.tsx");
@@ -10,9 +11,12 @@ const printPreview = read("src/features/printing/pages/PrintPreviewPage.tsx");
 const picker = read("src/features/programs/components/ExercisePicker/ExercisePicker.tsx");
 const history = read("src/features/workout-sessions/pages/WorkoutSessionsPage.tsx");
 const welcome = flow.slice(flow.indexOf("const KioskWelcomeScreen"), flow.indexOf("const ConditionChoiceLabel"));
-const workflowStart = flow.indexOf('<Stack alignItems="center" spacing={{ md: 4, xs: 3 }} sx={{ ...centeredWorkflowSx(1360)');
+const workflowStart = flow.indexOf('<Stack alignItems="center" spacing={kioskLayout.sectionGap} sx={{ ...centeredWorkflowSx(kioskLayout.shellMaxWidth)');
 const workflow = flow.slice(workflowStart, flow.indexOf("<StepIndicator", workflowStart));
 const stepThree = flow;
+const stepThreeSingle = flow.slice(flow.indexOf('{currentStep === 3 && selectedTargets.length <= 1 ? <Box data-kiosk-step="recommendation"'), flow.indexOf("{currentStep === 3 && selectedTargets.length <= 1 ? ("));
+const sidePanel = read("src/features/printing/components/QuickPrintFlow/KioskSidePanel.tsx");
+const tokens = read("src/design-system/tokens/kiosk.ts");
 const stepFour = flow.slice(flow.indexOf("{currentStep === 4 ?"), flow.indexOf("{currentStep === 5 ?"));
 const stepOne = flow.slice(flow.indexOf("{currentStep === 1 ?"), flow.indexOf("{currentStep === 2 ?"));
 const stepTwo = flow.slice(flow.indexOf("{currentStep === 2 ?"), flow.indexOf("{currentStep === 3"));
@@ -25,23 +29,42 @@ assert.match(appLayout, /display: "flex", flex: 1, flexDirection: "column", minH
 assert.match(pageContainer, /display: "flex", flex: 1, flexDirection: "column"/);
 assert.match(pageContainer, /minHeight: 0/);
 
-assert.match(workflow, /<Stack alignItems="center" spacing=\{\{ md: 4, xs: 3 \}\}/);
+// UI layout v1: steps 1-3 share one frame — header/toolbar on top, a body row that takes the remaining height,
+// lists scroll inside their own container, and the summary/action panel is a right column (lg+) or follows the content.
+assert.match(tokens, /shellMaxWidth: 1840/);
+assert.match(pageContainer, /maxWidth: kioskLayout\.shellMaxWidth/);
+assert.match(workflow, /<Stack alignItems="center" spacing=\{kioskLayout\.sectionGap\}/);
 assert.match(workflow, /flex: 1, minHeight: 0, overflow: "hidden"/);
 assert.doesNotMatch(workflow, /justifyContent="center"/);
-assert.match(stepOne, /display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", minHeight: 0/);
-assert.match(stepOne, /<Stack spacing=\{\{ md: 3\.5, xs: 2\.5 \}\} sx=\{\{ flex: "0 1 auto" \}\}>/);
+assert.match(flow, /const stepFrameSx = \{ display: "flex", flex: "1 1 auto", flexDirection: "column", gap: kioskLayout\.sectionGap, minHeight: 0, width: "100%" \}/);
+assert.match(flow, /const stepBodyGridSx = \{ alignContent: \{ lg: "stretch", xs: "start" \}, display: "grid", flex: "1 1 auto", gap: kioskLayout\.columnGap, gridTemplateRows: \{ lg: "minmax\(0, 1fr\)", xs: "minmax\(0, auto\) auto" \}, minHeight: 0 \}/);
+assert.match(sidePanel, /flexDirection: \{ lg: "column", sm: "row", xs: "column" \}/);
+assert.match(sidePanel, /overflowY: "auto"/);
+for (const [name, step] of [["member", stepOne], ["condition", stepTwo], ["recommendation", stepThreeSingle]] as const) {
+  assert.match(step, new RegExp(`data-kiosk-step="${name}" sx=\{stepFrameSx\}`), `${name} uses the shared step frame`);
+  assert.match(step, /\.\.\.stepBodyGridSx, gridTemplateColumns: \{ lg: `[^`]*\$\{kioskLayout\.sidePanelWidth\}`, xs: "minmax\(0, 1fr\)" \}/, `${name} puts the panel in the right column on desktop`);
+  assert.match(step, /<KioskSidePanel /, `${name} keeps its primary action in the side panel`);
+  assert.doesNotMatch(step, /justifyContent: "center", minHeight: 0/, `${name} is not vertically centred`);
+  assert.doesNotMatch(step, /mt: "auto"/);
+}
 assert.match(stepOne, />회원 선택<\/Typography>/);
-assert.match(stepOne, /maxHeight: \{ md: "32vh", xs: "36vh" \}, overflowY: "auto"/);
+assert.match(stepOne, /data-kiosk-scroll="members" sx=\{\{ flex: "1 1 auto", minHeight: 0, overflowY: "auto"/);
+assert.match(stepOne, /gridTemplateColumns: \{ md: "repeat\(auto-fill, minmax\(240px, 1fr\)\)"/);
+assert.match(stepOne, /gridTemplateColumns: \{ md: "repeat\(15, minmax\(0, 1fr\)\)"/, "initials stay on one toolbar row from md up");
+assert.match(stepOne, /minHeight: \{ md: 72, xs: 64 \}/, "member cards keep a kiosk touch target");
+assert.match(stepOne, /회원으로 계속하기<\/Button>/);
 assert.doesNotMatch(stepOne, /height: "100%"|minHeight: "100%"/);
-assert.match(stepTwo, /display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", minHeight: 0, overflow: "hidden"/);
-assert.match(stepTwo, /<Stack spacing=\{\{ md: 2\.25, xs: 2\.5 \}\} sx=\{\{ flex: "0 1 auto", maxHeight: "100%", minHeight: 0 \}\}>/);
 assert.match(stepTwo, />컨디션 확인<\/Typography>/);
-assert.match(stepTwo, /flex: "0 1 auto"/);
-assert.doesNotMatch(stepTwo, /mt: "auto"/);
-assert.match(flow, /currentStep === 3[\s\S]*?display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", minHeight: 0, overflow: "hidden"/);
+assert.match(stepTwo, /display: \{ lg: "contents", xs: "grid" \}/);
+assert.match(stepTwo, /overflowY: \{ lg: "auto", xs: "visible" \}/);
+assert.match(stepTwo, /회원 다시 선택<\/Button>/);
+assert.match(stepTwo, /trainerPromptDecision\.kind === "error" \? <Alert action=\{<Button color="inherit" onClick=\{kioskRecommendation\.retry\}>다시 확인<\/Button>\}/);
+assert.match(stepThreeSingle, /data-kiosk-scroll="recommendation-exercises" sx=\{\{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" \}\}>\{selectedRecommendationExercises\.map\(/);
+assert.match(stepThreeSingle, /onClick=\{\(\) => enterBuilderForProgram\(selectedRecommendationProgram\)\}[^>]*>이 프로그램으로 진행하기<\/Button>/);
+assert.match(stepThreeSingle, /onClick=\{\(\) => setCurrentStep\(4\)\}[^>]*>운동 구성 편집하기<\/Button>/);
+// Multi-target recommendations keep their v0 frame (out of v1 scope).
 assert.match(stepThree, /<Box sx=\{\{ \.\.\.centeredWorkflowSx\(1080\), display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", minHeight: 0, overflow: "hidden" \}\}>/);
 assert.match(stepThree, /<Stack spacing=\{2\} sx=\{\{ flex: "0 1 auto", maxHeight: "100%", minHeight: 0/);
-assert.doesNotMatch(stepThree, /mt: "auto"/);
 assert.match(stepFour, /display: "flex", flexDirection: "column", height: "100%", minHeight: 0, overflow: "hidden"/);
 assert.match(stepFour, /alignItems: "stretch", display: "flex", flex: "1 1 auto", flexDirection: "column", justifyContent: "center", minHeight: 0/);
 assert.match(stepFour, /flex: "0 1 auto", maxHeight: "100%", minHeight: 0, width: "100%"/);
@@ -56,8 +79,7 @@ assert.match(flow, /members\.length === 0 \? <EmptyState title="등록된 회원
 assert.match(flow, /members\.length > 0 && filteredMembers\.length === 0 && \(hasSearchQuery \|\| memberInitial\)/);
 assert.doesNotMatch(flow, /초성을 선택하거나 이름을 검색해 주세요\./);
 assert.match(flow, /height: "100%", minHeight: 0, overflow: "hidden"/);
-assert.match(flow, /maxHeight: \{ md: "32vh", xs: "36vh" \}, overflowY: "auto"/);
-assert.match(flow, /overflowY: \{ md: "auto", xs: "visible" \}/);
+assert.match(flow, /overflowY: \{ lg: "auto", xs: "visible" \}/);
 assert.doesNotMatch(flow, /translateY\(7vh\)|pt: 10|height: 960/);
 assert.match(welcome, /display: "flex", flexDirection: "column"/);
 assert.match(welcome, /justifyContent: "center"/);
@@ -142,5 +164,23 @@ assert.match(history, /kioskViewportSx = \{ display: "flex", height: "100%", min
 assert.match(history, /justifyContent="center"/);
 assert.match(history, /overflowY:"auto"/);
 assert.doesNotMatch(history, /translateY\((?:[2-9]|\d{2,})|paddingTop|marginTop/);
+
+// Brand: one asset folder + one component. Screens never import a logo file or write their own <img> for it.
+const brandAssets = read("src/assets/brand/brandAssets.ts");
+const logo = read("src/components/brand/BasecampLogo/BasecampLogo.tsx");
+assert.match(brandAssets, /import\.meta\.glob<string>\("\.\/basecamp-logo\*\.png"/, "logo files are discovered from src/assets/brand only");
+assert.match(brandAssets, /basecamp-logo-dark\.png/);
+assert.match(brandAssets, /basecamp-logo-light\.png/);
+assert.match(logo, /objectFit: "contain"/, "logo keeps its aspect ratio");
+assert.match(logo, /width: "auto"/, "logo width follows the PNG ratio");
+assert.doesNotMatch(logo, /filter:/, "no colour filter on the logo");
+assert.match(logo, /if \(variant !== "header"\) return null;/, "without the official PNG only the header shows the text wordmark");
+assert.match(read("src/components/layout/AppHeader/AppHeader.tsx"), /<BasecampLogo variant="header" \/>/);
+assert.match(stepOne, /<BasecampLogo variant="compact" \/>/);
+assert.match(read("src/features/kiosk-recommendations/TrainerRecommendationDialog.tsx"), /<BasecampLogo variant="dialog" \/>/);
+const sourceFiles = (dir: string): string[] => readdirSync(dir).flatMap((name) => { const full = join(dir, name); return statSync(full).isDirectory() ? sourceFiles(full) : /\.(ts|tsx)$/.test(name) ? [full] : []; });
+const directLogoUse = sourceFiles("src").filter((file) => file.replace(/\\/g, "/") !== "src/assets/brand/brandAssets.ts" &&/basecamp-logo|from ["'][^"']+\.(png|jpe?g|webp)["']/.test(read(file)));
+assert.deepEqual(directLogoUse, [], "logo image files are only referenced by src/assets/brand/brandAssets.ts");
+assert.deepEqual(readdirSync("src/assets/brand").filter((name) => /\.(png|jpe?g|webp|svg)$/i.test(name)).filter((name) => !/^basecamp-logo(-dark|-light)?\.png$/.test(name)), [], "no placeholder artwork in the brand folder");
 
 console.log("Kiosk layout structure checks: PASS");

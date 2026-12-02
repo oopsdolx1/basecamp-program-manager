@@ -128,3 +128,21 @@ the landscape ones. Measured with the same fixture (`outputs/ui-layout/polish-be
 
 Remaining space on the member screen is fixture-sized (22 members); a real member list fills it. No content,
 decoration or filler was added. Popup: spacing/typography only (headline 38px, row padding), logic/scroll/actions unchanged.
+
+## 7. Landscape recommendation balance (revision 4)
+
+Landscape (`lg`+) only; portrait 1080×1920 screenshots are pixel-identical before/after.
+Stretch source: the step-3 grid used `gridTemplateRows: lg "minmax(0, 1fr) auto"`, so the analysis aside filled the
+`1fr` row (default `align-self: stretch`) and the CTA box was pushed to the grid's bottom edge.
+Change: `lg` rows `minmax(0, auto) auto minmax(0, 1fr)` with areas `"main insights" "main actions" "main ."` — the
+analysis is content-sized (still shrinks and scrolls on short viewports), the CTA follows directly, the leftover height
+goes to an empty trailing row. The program card spans all rows, so its scroll cap is unchanged. CTA is not sticky on landscape.
+
+| Metric (same fixture) | 1920×1080 before → after | 1366×768 before → after |
+| --- | --- | --- |
+| Right column height (analysis + CTA) | 903 → 602px | 591 → 583px |
+| Right column bottom vs program card bottom | +452 → +151px | +140 → +132px |
+| Analysis → CTA gap | 8 → 8px | 8 → 8px |
+| Proceed visible / horizontal overflow | yes / 0 | yes / 0 |
+
+At 1366×768 the analysis content is taller than the space available, so it keeps scrolling inside its box as before.

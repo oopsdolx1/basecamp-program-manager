@@ -302,6 +302,22 @@ try {
       check(m.recommendationDeadSpace >= 0, `${key} recommendation: content does not overlap the action bar (${m.recommendationDeadSpace}px)`);
       check(m.recommendationBar?.pinned, `${key} recommendation: action bar pinned to the bottom (${JSON.stringify(m.recommendationBar)})`);
       check(m.recommendationRows >= 6 && m.recommendationRowsFullyVisible === m.recommendationRows, `${key} recommendation: full exercise list above the fold (${m.recommendationRowsFullyVisible}/${m.recommendationRows})`);
+    } else {
+      // Landscape balance: the right column (analysis + actions) is content-sized, the CTA sits right under the analysis.
+      const main = await box('section[aria-label="추천 프로그램"]');
+      const insights = await box('aside[aria-label="추천 분석"]');
+      const actions = await box('[data-kiosk-actions]');
+      m.recommendationLandscape = {
+        mainBottom: Math.round(main.bottom),
+        sidebarTop: Math.round(insights.top),
+        sidebarHeight: Math.round(actions.bottom - insights.top),
+        insightsHeight: Math.round(insights.bottom - insights.top),
+        insightsToActionsGap: Math.round(actions.top - insights.bottom),
+        sidebarBottom: Math.round(actions.bottom),
+        bottomDifference: Math.round(actions.bottom - main.bottom),
+        spaceBelowSidebar: Math.round(height - actions.bottom),
+      };
+      check(m.recommendationLandscape.insightsToActionsGap <= 24, `${key} recommendation: CTA sits directly under the analysis (${m.recommendationLandscape.insightsToActionsGap}px gap)`);
     }
     await leave();
 

@@ -4,6 +4,30 @@ Branch `feat/program-manager-ui-layout-v1`, base `origin/main` @ `fda49ca` (popu
 Scope: layout/presentation only. No change to data flow, auth/recovery, recommendation, plannedSets,
 session builder, initial search, Print Agent, popup business logic or Program Studio.
 
+## 0. Device priority (revision 2)
+
+Primary device is the **1080×1920 portrait kiosk**. Design decisions are made there first; landscape is a
+progressive enhancement, not the reference layout.
+
+| Priority | Viewport | Role |
+| --- | --- | --- |
+| Primary | 1080×1920 | base styles (`xs`/`md`): one column, long-height content, action bar pinned to the bottom |
+| Secondary | 1920×1080 | `lg`+ enhancement: right-hand summary/action column, 2–3 column bodies |
+| Fallback | 1366×768 | same `lg` layout, tighter sizes; nothing primary leaves the viewport |
+
+Portrait rules: no multi-column layout forced from landscape; the content row takes the long height and scrolls
+when it must; the primary action lives in a bar pinned to the bottom of the viewport (same place on every step).
+
+| Screen | Above the fold (portrait, asserted) | Scrollable | Touch path |
+| --- | --- | --- | --- |
+| 회원 선택 | search, 15 initials (72px), result cards in 3 columns (92px), selected member + continue (pinned bar) | long result lists inside the result area | initial → member card → continue at the bottom bar |
+| 컨디션 확인 | body part (84px buttons), fatigue / condition / sleep / alcohol (148px cards), summary chips + recommend (pinned bar) | nothing at this content size | top-to-bottom answering order, finishing at the bar |
+| Trainer popup | label, program name, all 8 exercises with memo, both actions (92px) | list only, when it does not fit (landscape fallback) | read down the list → actions directly below it |
+| 오늘의 추천 프로그램 | program name, meta, full exercise list (80px rows), selected program + proceed (pinned bar) | analysis, cautions, alternatives (below the list) | read list → proceed in the bar; alternatives on scroll |
+
+Portrait metrics (fixture): 22/22 members, 18/18 condition choices, 6/6 exercises and 8/8 popup rows above the
+fold; action bars at y 1739–1910 of 1920.
+
 ## 1. Analysis (before)
 
 | Area | Structure before | What limited viewport use |
@@ -32,10 +56,10 @@ Steps 1–3 share one frame:
 stepFrame (flex column, fills height)
 ├─ header / toolbar (flex: none)
 └─ body grid (flex 1, minHeight 0)
-   lg+ (landscape desktop): [ main content ............ ][ side panel ]
-                             lists scroll inside          summary scrolls, actions pinned bottom
-   < lg (portrait/narrow):   [ main content (shrinks + scrolls first) ]
-                             [ panel bar: summary | actions           ]
+   base (portrait, primary): [ main content (long height, scrolls)   ]
+                             [ pinned action bar: summary | action   ]
+   lg+ (landscape enhance):  [ main content ............ ][ side panel ]
+                             lists scroll inside          summary scrolls, actions at its bottom
 ```
 
 - Member selection: toolbar = title · search · 15 initials in **one row at xl**, two rows below xl; results grid

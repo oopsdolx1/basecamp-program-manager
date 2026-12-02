@@ -37,10 +37,12 @@ assert.match(workflow, /<Stack alignItems="center" spacing=\{kioskLayout\.sectio
 assert.match(workflow, /flex: 1, minHeight: 0, overflow: "hidden"/);
 assert.doesNotMatch(workflow, /justifyContent="center"/);
 assert.match(flow, /const stepFrameSx = \{ display: "flex", flex: "1 1 auto", flexDirection: "column", gap: kioskLayout\.sectionGap, minHeight: 0, width: "100%" \}/);
-assert.match(flow, /const stepBodyGridSx = \{ alignContent: \{ lg: "stretch", xs: "start" \}, display: "grid", flex: "1 1 auto", gap: kioskLayout\.columnGap, gridTemplateRows: \{ lg: "minmax\(0, 1fr\)", xs: "minmax\(0, auto\) auto" \}, minHeight: 0 \}/);
+// Portrait first (1080x1920 kiosk): content row scrolls, the action bar is the pinned last row; lg adds the side column.
+assert.match(flow, /const stepBodyGridSx = \{ display: "grid", flex: "1 1 auto", gap: kioskLayout\.columnGap, gridTemplateRows: \{ lg: "minmax\(0, 1fr\)", xs: "minmax\(0, 1fr\) auto" \}, minHeight: 0 \}/);
+assert.match(flow, /const portraitPrimaryActionSx = \{ fontSize: \{ lg: 22, md: 24, xs: 20 \}, lineHeight: 1\.25, minHeight: \{ lg: 84, md: 92, xs: 72 \}/);
 assert.match(sidePanel, /flexDirection: \{ lg: "column", sm: "row", xs: "column" \}/);
 assert.match(sidePanel, /overflowY: "auto"/);
-for (const [name, step] of [["member", stepOne], ["condition", stepTwo], ["recommendation", stepThreeSingle]] as const) {
+for (const [name, step] of [["member", stepOne], ["condition", stepTwo]] as const) {
   assert.match(step, new RegExp(`data-kiosk-step="${name}" sx=\{stepFrameSx\}`), `${name} uses the shared step frame`);
   assert.match(step, /\.\.\.stepBodyGridSx, gridTemplateColumns: \{ lg: `[^`]*\$\{kioskLayout\.sidePanelWidth\}`, xs: "minmax\(0, 1fr\)" \}/, `${name} puts the panel in the right column on desktop`);
   assert.match(step, /<KioskSidePanel /, `${name} keeps its primary action in the side panel`);
@@ -49,9 +51,9 @@ for (const [name, step] of [["member", stepOne], ["condition", stepTwo], ["recom
 }
 assert.match(stepOne, />회원 선택<\/Typography>/);
 assert.match(stepOne, /data-kiosk-scroll="members" sx=\{\{ flex: "1 1 auto", minHeight: 0, overflowY: "auto"/);
-assert.match(stepOne, /gridTemplateColumns: \{ md: "repeat\(auto-fill, minmax\(240px, 1fr\)\)"/);
+assert.match(stepOne, /gridTemplateColumns: \{ lg: "repeat\(auto-fill, minmax\(240px, 1fr\)\)", md: "repeat\(3, minmax\(0, 1fr\)\)"/, "portrait: 3 large member columns");
 assert.match(stepOne, /gridTemplateColumns: \{ md: "repeat\(15, minmax\(0, 1fr\)\)"/, "initials stay on one toolbar row from md up");
-assert.match(stepOne, /minHeight: \{ md: 72, xs: 64 \}/, "member cards keep a kiosk touch target");
+assert.match(stepOne, /minHeight: \{ lg: 72, md: 92, xs: 64 \}/, "member cards keep a kiosk touch target (portrait 92px)");
 assert.match(stepOne, /회원으로 계속하기<\/Button>/);
 assert.doesNotMatch(stepOne, /height: "100%"|minHeight: "100%"/);
 assert.match(stepTwo, />컨디션 확인<\/Typography>/);
@@ -59,7 +61,12 @@ assert.match(stepTwo, /display: \{ lg: "contents", xs: "grid" \}/);
 assert.match(stepTwo, /overflowY: \{ lg: "auto", xs: "visible" \}/);
 assert.match(stepTwo, /회원 다시 선택<\/Button>/);
 assert.match(stepTwo, /trainerPromptDecision\.kind === "error" \? <Alert action=\{<Button color="inherit" onClick=\{kioskRecommendation\.retry\}>다시 확인<\/Button>\}/);
-assert.match(stepThreeSingle, /data-kiosk-scroll="recommendation-exercises" sx=\{\{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" \}\}>\{selectedRecommendationExercises\.map\(/);
+assert.match(stepThreeSingle, /data-kiosk-step="recommendation" sx=\{stepFrameSx\}/);
+assert.match(stepThreeSingle, /gridTemplateAreas: \{ lg: '"main insights" "main actions"', xs: '"scroll" "actions"' \}/, "portrait: one scroll column + pinned actions; landscape: program | analysis + actions");
+assert.match(stepThreeSingle, /data-kiosk-scroll="recommendation" sx=\{\{ display: \{ lg: "contents", xs: "flex" \}/);
+assert.match(stepThreeSingle, /data-kiosk-actions="" sx=\{\{[^}]*gridArea: "actions"|data-kiosk-actions=""[\s\S]{0,400}gridArea: "actions"/);
+assert.doesNotMatch(stepThreeSingle, /justifyContent: "center", minHeight: 0/);
+assert.match(stepThreeSingle, /data-kiosk-scroll="recommendation-exercises" sx=\{\{ flex: "1 1 auto", minHeight: 0, overflowY: \{ lg: "auto", xs: "visible" \} \}\}>\{selectedRecommendationExercises\.map\(/);
 assert.match(stepThreeSingle, /onClick=\{\(\) => enterBuilderForProgram\(selectedRecommendationProgram\)\}[^>]*>이 프로그램으로 진행하기<\/Button>/);
 assert.match(stepThreeSingle, /onClick=\{\(\) => setCurrentStep\(4\)\}[^>]*>운동 구성 편집하기<\/Button>/);
 // Multi-target recommendations keep their v0 frame (out of v1 scope).

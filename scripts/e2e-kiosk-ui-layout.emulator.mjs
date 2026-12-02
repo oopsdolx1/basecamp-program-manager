@@ -184,8 +184,12 @@ try {
   const countFullyVisible = async (locator) => { let visible = 0; for (const item of await locator.all()) if (await fullyVisible(item)) visible += 1; return visible; };
 
   await mkdir(outDir, { recursive: true });
-  for (const [width, height] of [[1920, 1080], [1366, 768], [1080, 1920]]) {
-    const key = `${width}x${height}`; const m = (metrics[key] = {});
+  // Portrait-first: the 1080x1920 kiosk is the primary device; landscape sizes are enhancements / fallback.
+  // Portrait-only "above the fold" rule: what the member must see or tap is visible without scrolling, and the
+  // primary action sits in a bar pinned to the bottom of the viewport.
+  const pinnedBar = (selector) => page.evaluate((query) => { const element = document.querySelector(query); if (!element) return null; const box = element.getBoundingClientRect(); return { top: box.top, bottom: box.bottom, pinned: box.bottom <= window.innerHeight + 1 && box.bottom >= window.innerHeight - 48 }; }, selector);
+  for (const [width, height] of [[1080, 1920], [1920, 1080], [1366, 768]]) {
+    const key = `${width}x${height}`; const m = (metrics[key] = {}); const portrait = height > width;
     await page.setViewportSize({ width, height });
 
     // 1. Member selection: initial ㄱ → 22 results, one selected.
@@ -206,6 +210,13 @@ try {
     check(m.memberOverflowX <= 0, `${key} member: no horizontal overflow (${m.memberOverflowX}px)`);
     check(m.memberContinueVisible, `${key} member: continue action fully visible`);
     check(m.selectedCardVisible, `${key} member: selected card visible`);
+    if (portrait) {
+      m.memberBar = await pinnedBar('[data-kiosk-panel]');
+      check(m.memberBar?.pinned, `${key} member: action bar pinned to the bottom (${JSON.stringify(m.memberBar)})`);
+      check(m.membersFullyVisible === m.memberResults, `${key} member: all ${m.memberResults} results above the fold (${m.membersFullyVisible})`);
+      m.memberCardHeight = await page.getByRole('button', { name: `${flowMember.name} 회원 선택` }).evaluate((element) => element.getBoundingClientRect().height);
+      check(m.memberCardHeight >= 88, `${key} member: portrait member cards are >= 88px (${m.memberCardHeight})`);
+    }
 
     // 2. Condition: every group answered.
     await continueWith(flowMember.name);
@@ -224,6 +235,11 @@ try {
     m.conditionScreenshot = await shoot('condition', width, height);
     check(m.conditionOverflowX <= 0, `${key} condition: no horizontal overflow (${m.conditionOverflowX}px)`);
     check(m.recommendActionVisible, `${key} condition: recommend action fully visible`);
+    if (portrait) {
+      m.conditionBar = await pinnedBar('[data-kiosk-panel]');
+      check(m.conditionBar?.pinned, `${key} condition: action bar pinned to the bottom (${JSON.stringify(m.conditionBar)})`);
+      check(m.conditionChoicesFullyVisible === 18, `${key} condition: all 18 choices above the fold (${m.conditionChoicesFullyVisible})`);
+    }
 
     // 3. Rule-based recommendation (6–7 exercises + analysis + alternatives).
     await recommend.click();
@@ -238,6 +254,14 @@ try {
     check(m.recommendationOverflowX <= 0, `${key} recommendation: no horizontal overflow (${m.recommendationOverflowX}px)`);
     check(m.recommendationProceedVisible, `${key} recommendation: proceed action fully visible`);
     check(m.recommendationAnalysisVisible, `${key} recommendation: analysis visible`);
+    const exerciseRows = page.locator('[data-kiosk-scroll="recommendation-exercises"] > div');
+    m.recommendationRows = await exerciseRows.count();
+    m.recommendationRowsFullyVisible = await countFullyVisible(exerciseRows);
+    if (portrait) {
+      m.recommendationBar = await pinnedBar('[data-kiosk-actions]');
+      check(m.recommendationBar?.pinned, `${key} recommendation: action bar pinned to the bottom (${JSON.stringify(m.recommendationBar)})`);
+      check(m.recommendationRows >= 6 && m.recommendationRowsFullyVisible === m.recommendationRows, `${key} recommendation: full exercise list above the fold (${m.recommendationRowsFullyVisible}/${m.recommendationRows})`);
+    }
     await leave();
 
     // 4. Trainer popup with 8 long-memo exercises.
@@ -259,6 +283,7 @@ try {
     check(geometry.rows === 8, `${key} popup: 8 rows rendered (${geometry.rows})`);
     check(m.popup.rowsFullyVisible === 8 || geometry.listScrolls, `${key} popup: rows that do not fit scroll inside the list`);
     check(m.popupOverflowX <= 0, `${key} popup: no horizontal overflow`);
+    if (portrait) check(m.popup.rowsFullyVisible === 8 && !geometry.listScrolls, `${key} popup: all 8 exercises readable without scrolling`);
     await dialog.getByRole('button', { name: '다른 운동 선택' }).click();
     await dialog.waitFor({ state: 'detached', timeout: 10_000 });
     await leave();

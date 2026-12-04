@@ -1,6 +1,7 @@
 import type { Program, ProgramFormValues } from "../../programs/types/program.types";
 import type { ExerciseCatalogOption } from "../../exercise-catalog";
 import { normalizeText } from "../../../utils/normalizeText";
+import { isBaseSetsConfigured } from "../../programs/services/programBaseSets";
 
 export interface SnapshotBuilderExercise {
   id: string;
@@ -41,12 +42,32 @@ const cloneState = (state: SnapshotBuilderState): SnapshotBuilderState => ({
 });
 
 const clampSets = (value: number): number => Math.max(1, Math.min(5, Math.floor(value)));
-export const recommendPlannedSets = (input: { targetFatigue?: "LOW" | "NORMAL" | "HIGH" | null; condition?: "GOOD" | "NORMAL" | "BAD" | null; sleep?: "ENOUGH" | "NORMAL" | "LACK" | null; alcohol?: "YES" | "NO" | null }): number => {
-  let sets = 3;
-  if (input.condition === "GOOD" && input.sleep === "ENOUGH" && input.alcohol !== "YES" && input.targetFatigue !== "HIGH") sets += 1;
-  if (input.targetFatigue === "HIGH") sets -= 1;
-  if (input.condition === "BAD" || input.sleep === "LACK" || input.alcohol === "YES") sets -= 1;
-  return Math.max(2, Math.min(5, sets));
+type PrescriptionCondition = { targetFatigue?: "LOW" | "NORMAL" | "HIGH" | null; condition?: "GOOD" | "NORMAL" | "BAD" | null; sleep?: "ENOUGH" | "NORMAL" | "LACK" | null; alcohol?: "YES" | "NO" | null };
+
+/**
+ * Today's condition as one step from the usual prescription: +1 (최고), 0 (보통), -1 (낮음) or -2 (최저).
+ * +1 needs a good condition with enough sleep, no alcohol and no high fatigue, so it never meets a -1.
+ */
+export const conditionAdjustment = (input: PrescriptionCondition): number => {
+  let adjustment = 0;
+  if (input.condition === "GOOD" && input.sleep === "ENOUGH" && input.alcohol !== "YES" && input.targetFatigue !== "HIGH") adjustment += 1;
+  if (input.targetFatigue === "HIGH") adjustment -= 1;
+  if (input.condition === "BAD" || input.sleep === "LACK" || input.alcohol === "YES") adjustment -= 1;
+  return adjustment;
+};
+
+/** Legacy prescription, for a program whose base sets are not all explicit: 3 sets moved by the condition, 2..5. */
+export const recommendPlannedSets = (input: PrescriptionCondition): number => Math.max(2, Math.min(5, 3 + conditionAdjustment(input)));
+
+/**
+ * Base-aware prescription, only for a program whose every exercise has explicit base sets (isBaseSetsConfigured):
+ * the trainer's base sets moved by the condition. A base of 1-2 is never raised, a bad day keeps at least half of
+ * the base (rounded up) and at least 1, and the result never exceeds 5. `baseSets` is the Program's own value as
+ * mapped from the Kiosk API (a whole number >= 1, not the 1..5 builder `sets`).
+ */
+export const recommendBaseAwarePlannedSets = (baseSets: number, input: PrescriptionCondition): number => {
+  const adjustment = baseSets <= 2 ? Math.min(conditionAdjustment(input), 0) : conditionAdjustment(input);
+  return Math.min(5, Math.max(baseSets + adjustment, Math.ceil(baseSets / 2), 1));
 };
 const clampNonNegativeNumberString = (value: string): string => {
   if (!value.trim()) return "0";
@@ -82,6 +103,10 @@ const patchExerciseMemo = (exercise: SnapshotBuilderExercise, text: string): Sna
   memo: [exercise.memo.trim(), text].filter(Boolean).join(" | "),
 });
 
+/**
+ * The builder snapshot a recommendation card, the session and the print are made from. plannedSets follows one
+ * rule for the whole program: base-aware when every exercise has explicit base sets, otherwise the legacy rule.
+ */
 export const createSnapshotBuilderState = (program: Program, prescriptionInput?: Parameters<typeof recommendPlannedSets>[0]): SnapshotBuilderState => ({
   title: program.title,
   category: program.category,
@@ -95,7 +120,7 @@ export const createSnapshotBuilderState = (program: Program, prescriptionInput?:
       displayName: exercise.displayName ?? exercise.name,
       catalogExerciseId: exercise.catalogExerciseId,
       sets: clampSets(exercise.sets),
-      plannedSets: recommendPlannedSets(prescriptionInput ?? {}),
+      plannedSets: isBaseSetsConfigured(program) ? recommendBaseAwarePlannedSets(exercise.sets, prescriptionInput ?? {}) : recommendPlannedSets(prescriptionInput ?? {}),
       reps: "",
       weight: "0",
       restSeconds: 60,

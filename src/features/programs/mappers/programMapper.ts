@@ -9,6 +9,7 @@ import type {
   ProgramFormValues,
 } from "../types/program.types";
 import type { ProgramListItem } from "../types/programViewModel.types";
+import { isExplicitBaseSets } from "../services/programBaseSets";
 
 const asText = (value: unknown): string | undefined =>
   typeof value === "string" && value.trim() ? value.trim() : undefined;
@@ -61,6 +62,8 @@ const mapExercise = (value: unknown, index: number): ProgramExercise | null => {
     order: asNumber(source.order, index + 1),
     catalogExerciseId: asText(source.catalogExerciseId),
     displayName: asText(source.displayName) ?? name,
+    // Judged on the raw `sets`: an explicit flag on a missing or invalid value must not survive the 1 fallback above.
+    baseSetsExplicit: isExplicitBaseSets(source),
   };
 };
 

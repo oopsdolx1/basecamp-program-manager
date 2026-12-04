@@ -21,6 +21,12 @@ export interface ProgramExercise {
   order: number;
   catalogExerciseId?: string;
   displayName?: string;
+  /**
+   * The Kiosk API's per-exercise `baseSetsExplicit`: true only when the trainer set `sets` on purpose in Condition
+   * Lab Program Studio and `sets` is a valid whole number. Absent or false = legacy base sets, which the
+   * prescription ignores (see programs/services/programBaseSets.ts).
+   */
+  baseSetsExplicit?: boolean;
 }
 
 export interface Program {

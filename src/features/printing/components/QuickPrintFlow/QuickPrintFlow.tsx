@@ -69,7 +69,7 @@ import { addExerciseBatch, buildExerciseAddCandidates } from "../../services/exe
 import { filterQuickPrintMembers } from "../../services/memberSelectionFilterService";
 import { getSingleTargetRecommendationAlternatives } from "../../services/singleTargetRecommendationSelectionService";
 import { toggleWorkoutTarget } from "../../services/workoutTargetSelectionService";
-import { createRecommendationCardExercises, formatRecommendationSets } from "../../services/recommendationCardPresentationService";
+import { createRecommendationCardExercises, formatRecommendationSets, programPlannedSetTotal, programPrescriptionSets } from "../../services/recommendationCardPresentationService";
 
 type PrintStep = 1 | 2 | 3 | 4 | 5;
 type IntelligenceStatus = "idle" | "loading" | "ready" | "error";
@@ -321,10 +321,12 @@ const RecommendationSummarySplit = ({ condition, recommendation, trace }: { cond
 };
 
 const RecommendationAlternativeCards = ({
+  condition,
   rankedPrograms,
   selectedProgramId,
   onSelect,
 }: {
+  condition: ConditionInput;
   rankedPrograms: Array<{ program: Program }>;
   selectedProgramId: Program["id"];
   onSelect: (program: Program) => void;
@@ -342,7 +344,7 @@ const RecommendationAlternativeCards = ({
           <Stack alignItems="center" direction="row" justifyContent="space-between" spacing={1.5}>
             <Stack alignItems="center" direction="row" spacing={1.25} sx={{ minWidth: 0 }}>
               <Typography color="primary.main" sx={{ fontSize: { md: 19, xs: 17 }, fontWeight: 900 }}>{String(rank).padStart(2, "0")} {isBest ? "BEST" : ""}</Typography>
-              <Box sx={{ minWidth: 0 }}><Typography noWrap sx={{ fontSize: { md: 20, xs: 17 }, fontWeight: 800 }}>{program.title}</Typography><Typography color="text.secondary" noWrap sx={{ fontSize: { md: 14, xs: 12 } }}>{getCategoryLabel(program.category)} · {getDifficultyLabel(program.difficulty)} · {program.exercises.length}개 운동 · {program.exercises.reduce((sum, exercise) => sum + exercise.sets, 0)}세트</Typography></Box>
+              <Box sx={{ minWidth: 0 }}><Typography noWrap sx={{ fontSize: { md: 20, xs: 17 }, fontWeight: 800 }}>{program.title}</Typography><Typography color="text.secondary" noWrap sx={{ fontSize: { md: 14, xs: 12 } }}>{getCategoryLabel(program.category)} · {getDifficultyLabel(program.difficulty)} · {program.exercises.length}개 운동 · {programPlannedSetTotal(program, condition)}세트</Typography></Box>
             </Stack>
             {selected ? <CheckCircleIcon color="primary" sx={{ fontSize: 25 }} /> : null}
           </Stack>
@@ -352,7 +354,7 @@ const RecommendationAlternativeCards = ({
   </Box>;
 };
 
-const MultiTargetRecommendations = ({ groups, onSelect, onProceed, onBack }: { groups: TargetRecommendationGroup[]; onSelect: (target: WorkoutTarget, programId: string) => void; onProceed: () => void; onBack: () => void }): JSX.Element => (
+const MultiTargetRecommendations = ({ condition, groups, onSelect, onProceed, onBack }: { condition: ConditionInput; groups: TargetRecommendationGroup[]; onSelect: (target: WorkoutTarget, programId: string) => void; onProceed: () => void; onBack: () => void }): JSX.Element => (
   <Box sx={{ ...centeredWorkflowSx(1080), display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", minHeight: 0, overflow: "hidden" }}>
     <Stack spacing={2} sx={{ flex: "0 1 auto", maxHeight: "100%", minHeight: 0, width: "100%" }}>
       <Stack direction="row" justifyContent="space-between"><Box><Typography sx={{ fontSize: { md: 42, xs: 30 }, fontWeight: 900 }}>오늘의 추천 프로그램</Typography><Typography color="text.secondary">부위별 추천을 각각 선택해 주세요.</Typography></Box><Button onClick={onBack} variant="outlined">컨디션 수정</Button></Stack>
@@ -362,9 +364,9 @@ const MultiTargetRecommendations = ({ groups, onSelect, onProceed, onBack }: { g
           return <Card key={group.target} sx={{ flex: "0 0 auto" }}><CardContent sx={{ p: { md: 2, xs: 1.5 } }}><Stack spacing={1.25}><Typography color="primary.main" fontWeight={900}>{getCategoryLabel(group.target)} 추천</Typography>
             <Box sx={{ alignItems: "stretch", display: "flex", gap: 1.25 }}>
               <Box sx={{ alignItems: "center", bgcolor: palette.surfaceInteractive, border: 1, borderColor: "divider", borderRadius: `${palette.radiusSm}px`, display: "flex", flex: "0 0 15%", justifyContent: "center", minWidth: 106 }}><MuscleSilhouette active area={categoryToBodyArea(group.target as ProgramCategory)} /></Box>
-              <Box sx={{ display: "grid", flex: 1, gap: 1, gridTemplateColumns: "repeat(3, minmax(0, 1fr))", minWidth: 0 }}>{group.rankedPrograms.slice(0, 3).map((program, index) => { const selected = group.selectedProgramId === program.id; return <CardActionArea aria-pressed={selected} key={program.id} onClick={() => onSelect(group.target, program.id)} sx={{ bgcolor: selected ? palette.primaryGoldMuted : palette.surfaceInteractive, border: 1, borderColor: selected ? "primary.main" : "divider", borderRadius: `${palette.radiusSm}px`, minHeight: 108, p: 1.1, "&:hover": { borderColor: "primary.main" } }}><Stack justifyContent="space-between" spacing={0.5} sx={{ height: "100%" }}><Stack direction="row" justifyContent="space-between" spacing={0.5}><Typography color="primary.main" fontWeight={900}>{String(index + 1).padStart(2, "0")} {index === 0 ? "BEST" : ""}</Typography>{selected ? <CheckCircleIcon color="primary" sx={{ fontSize: 21 }} /> : null}</Stack><Typography noWrap sx={{ fontSize: { md: 17, xs: 14 }, fontWeight: 900 }}>{program.title}</Typography><Typography color="text.secondary" sx={{ fontSize: { md: 13, xs: 11 }, lineHeight: 1.3 }}>{getDifficultyLabel(program.difficulty)} · {program.exercises.length}개 운동 · {program.exercises.reduce((sum, exercise) => sum + exercise.sets, 0)}세트</Typography></Stack></CardActionArea>; })}</Box>
+              <Box sx={{ display: "grid", flex: 1, gap: 1, gridTemplateColumns: "repeat(3, minmax(0, 1fr))", minWidth: 0 }}>{group.rankedPrograms.slice(0, 3).map((program, index) => { const selected = group.selectedProgramId === program.id; return <CardActionArea aria-pressed={selected} key={program.id} onClick={() => onSelect(group.target, program.id)} sx={{ bgcolor: selected ? palette.primaryGoldMuted : palette.surfaceInteractive, border: 1, borderColor: selected ? "primary.main" : "divider", borderRadius: `${palette.radiusSm}px`, minHeight: 108, p: 1.1, "&:hover": { borderColor: "primary.main" } }}><Stack justifyContent="space-between" spacing={0.5} sx={{ height: "100%" }}><Stack direction="row" justifyContent="space-between" spacing={0.5}><Typography color="primary.main" fontWeight={900}>{String(index + 1).padStart(2, "0")} {index === 0 ? "BEST" : ""}</Typography>{selected ? <CheckCircleIcon color="primary" sx={{ fontSize: 21 }} /> : null}</Stack><Typography noWrap sx={{ fontSize: { md: 17, xs: 14 }, fontWeight: 900 }}>{program.title}</Typography><Typography color="text.secondary" sx={{ fontSize: { md: 13, xs: 11 }, lineHeight: 1.3 }}>{getDifficultyLabel(program.difficulty)} · {program.exercises.length}개 운동 · {programPlannedSetTotal(program, condition)}세트</Typography></Stack></CardActionArea>; })}</Box>
             </Box>
-            {selectedProgram ? <Stack spacing={0} sx={{ bgcolor: palette.surfaceInteractive, border: 1, borderColor: "divider", borderRadius: `${palette.radiusSm}px`, overflow: "hidden" }}>{selectedProgram.exercises.map((exercise, index) => <Stack key={exercise.id} alignItems="center" direction="row" justifyContent="space-between" sx={{ borderTop: index ? 1 : 0, borderColor: "divider", minHeight: 36, px: 1.25 }}><Typography fontWeight={800}>{String(index + 1).padStart(2, "0")} {exercise.displayName ?? exercise.name}</Typography><Typography color="text.secondary" fontWeight={800}>{exercise.sets} SET</Typography></Stack>)}</Stack> : null}
+            {selectedProgram ? <Stack spacing={0} sx={{ bgcolor: palette.surfaceInteractive, border: 1, borderColor: "divider", borderRadius: `${palette.radiusSm}px`, overflow: "hidden" }}>{((prescription) => selectedProgram.exercises.map((exercise, index) => <Stack key={exercise.id} alignItems="center" direction="row" justifyContent="space-between" sx={{ borderTop: index ? 1 : 0, borderColor: "divider", minHeight: 36, px: 1.25 }}><Typography fontWeight={800}>{String(index + 1).padStart(2, "0")} {exercise.displayName ?? exercise.name}</Typography><Typography color="text.secondary" fontWeight={800}>{formatRecommendationSets(prescription[index] ?? { baseSets: exercise.sets, plannedSets: exercise.sets })}</Typography></Stack>))(programPrescriptionSets(selectedProgram, condition))}</Stack> : null}
           </Stack></CardContent></Card>;
         })}
       </Stack>
@@ -796,7 +798,7 @@ export const QuickPrintFlow = ({ appId, memberProvider, recommendationProvider }
         </Box>
       ) : null}
 
-      {currentStep === 3 && selectedTargets.length > 1 ? <MultiTargetRecommendations groups={targetRecommendationGroups} onBack={() => setCurrentStep(2)} onProceed={enterMultiTargetBuilder} onSelect={selectTargetRecommendation} /> : null}
+      {currentStep === 3 && selectedTargets.length > 1 ? <MultiTargetRecommendations condition={condition} groups={targetRecommendationGroups} onBack={() => setCurrentStep(2)} onProceed={enterMultiTargetBuilder} onSelect={selectTargetRecommendation} /> : null}
       {currentStep === 3 && selectedTargets.length <= 1 ? <Box data-kiosk-step="recommendation" sx={stepFrameSx}>
         <Stack alignItems={{ sm: "center", xs: "stretch" }} direction={{ sm: "row", xs: "column" }} justifyContent="space-between" spacing={1.5} sx={{ flex: "none" }}><Stack alignItems="baseline" columnGap={1.5} direction="row" flexWrap="wrap" rowGap={0.25} sx={{ minWidth: 0 }}><Typography component="h1" sx={pageTitleSx}>오늘의 추천 프로그램</Typography><Typography color="text.secondary" sx={{ fontSize: kioskText.body }}>컨디션을 기준으로 가장 적합한 프로그램입니다.</Typography></Stack><Button startIcon={<ArrowBackIcon />} variant="outlined" onClick={() => setCurrentStep(2)} sx={{ alignSelf: { sm: "center", xs: "flex-start" }, flex: "none", fontSize: 18, minHeight: kiosk.compactTouchTarget }}>컨디션 수정</Button></Stack>
         {/* Landscape (lg+): the right column is content-sized — analysis row (shrinks and scrolls when the viewport is short), CTA directly below it, leftover height in a trailing empty row instead of stretching the analysis box. */}
@@ -811,7 +813,7 @@ export const QuickPrintFlow = ({ appId, memberProvider, recommendationProvider }
               <Typography sx={{ color: "text.secondary", fontSize: kioskText.meta, fontWeight: 800, letterSpacing: "0.06em", mb: 1.25 }}>추천 분석</Typography>
               <Stack spacing={2}>
                 <RecommendationSummarySplit condition={condition} recommendation={recommendation} trace={recommendationTrace} />
-                <RecommendationAlternativeCards rankedPrograms={rankedPrograms} selectedProgramId={selectedRecommendationProgram.id} onSelect={selectProgramForBuilder} />
+                <RecommendationAlternativeCards condition={condition} rankedPrograms={rankedPrograms} selectedProgramId={selectedRecommendationProgram.id} onSelect={selectProgramForBuilder} />
               </Stack>
             </Box>
           </Box>
